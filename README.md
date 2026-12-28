@@ -1,56 +1,106 @@
-# Prusa Connect Local for StartOS
+<p align="center"><img src="icon.svg" alt="Prusa Connect" width="21%"></p>
 
-Free, noncommercial, community-maintained StartOS package for private, self-hosted printer management. Anyone can build it, report issues, review changes or help maintain releases. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md). No paid service, cloud subscription or project account is required.
+# Prusa Connect Local on StartOS
 
-Experimental community build 0.1.0-beta.4:1, built on Prusa Connect by Prusa Research a.s. No affiliation or endorsement. Target StartOS systems supporting SDK 3.0.3 and CLI 3.0.0 packages. Tested on StartOS 0.4.3 in an x86-64 VM. See [test results](TESTING.md). ARM64 and physical printers still need validation.
+> Upstream behavior applies unless documented here. See [Documentation](instructions.md#documentation) for Prusa’s guides.
 
-## Install
+This free, noncommercial, community-maintained package runs [Prusa Connect](https://github.com/prusa3d/prusa-connect) by Prusa Research a.s. on your own server. It manages local print files and compatible printers, including printers on an internet-blocked network. This is an independent project. Read the [license and notices](LICENSE) before use or redistribution. The [beta downloads](https://github.com/PizzAndy/prusa-connect-startos/releases) use development signing keys.
 
-Choose prusa-connect-x86_64.s9pk for Intel/AMD or prusa-connect-aarch64.s9pk for 64-bit ARM. Verify the SHA-256 against a trusted copy of SHA256SUMS. In StartOS use the local package upload/sideload option and review the identity and permissions before installing. These development artifacts use a local test identity. Do not trust that key for future production releases. Follow [setup, network and recovery instructions](instructions.md). After restore, recheck the assigned web port and re-enable the printer binding for the LAN address if needed. The VM required both steps. Avoid publishing the plaintext UI port to the LAN.
+## Table of Contents
 
-## Design and license review
+The following sections document the StartOS integration.
 
-Reviewed [upstream beta 4](https://github.com/prusa3d/prusa-connect/tree/v0.1.0-beta.4) at 8e1f3838cb1da55cf56d523ea7f607f75b16210e, especially docker/server, config/config.yaml and the [container guide](https://github.com/prusa3d/prusa-connect/blob/v0.1.0-beta.4/docs/src/content/docs/container.md). The stock Debian image runs the Go core with embedded Svelte UI as prusa (10001). SQLite, local accounts and filesystem storage need no external database, broker or identity provider. The image includes optional modules. Leave network-dependent integrations off for local use. No upstream binary or frontend changes.
+- [Image and Container Runtime](#image-and-container-runtime)
+- [Volume and Data Layout](#volume-and-data-layout)
+- [File Models](#file-models)
+- [Dependencies](#dependencies)
+- [Network Access and Interfaces](#network-access-and-interfaces)
+- [Installation and First-Run Flow](#installation-and-first-run-flow)
+- [Actions](#actions)
+- [Tasks](#tasks)
+- [Health Checks](#health-checks)
+- [Backups and Restore](#backups-and-restore)
+- [Limitations and Differences](#limitations-and-differences)
+- [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
 
-The [Hello World](https://github.com/Start9Labs/hello-world-startos) scaffold provides the lifecycle, version graph and build conventions. [Vaultwarden](https://github.com/Start9Labs/vaultwarden-startos) illustrates a persistent single-service deployment. The SDK mounts the packaged YAML read-only. Relative paths resolve from /. The main volume mirrors config/config.d (setup, authorization DB, overlays and modules), data, files and storage. A short root setup step sets ownership on the four mount roots only. The daemon runs as UID/GID 10001. Temporary uploads under /tmp are disposable. Allow space for large jobs. The only YAML changes disable discovery and upstream self-upgrades/portal pairing. StartOS manages backups and upgrades. The core healthcheck exits nonzero on failed readiness. Printer disconnection alone should leave the UI usable.
+## Image and Container Runtime
 
-[LICENSE](LICENSE) includes the [upstream terms](https://github.com/prusa3d/prusa-connect/blob/v0.1.0-beta.4/LICENSE) and MIT template notice. Treat the combined distribution as source-available under OCL v1.1 + Micro v1 + NoSaaS v1 + SWAtt v1. Preserve all four terms and visible creator credits in UI and source. Noncommercial derivative distribution must retain these terms. Commercial users face internal-use and copying restrictions, third-party service restrictions and a separate license requirement above EUR 1 million gross revenue in the last 12 months including covered affiliates. The threshold alone does not authorize redistribution. Review the full text including the data collection restriction. Obtain confirmation from Prusa and Start9 for registry redistribution and eligibility before publishing. No clearance is assumed.
+The `connect` subcontainer runs the unmodified `ghcr.io/prusa3d/prusa-connect` image on x86-64 or ARM64. Startup changes ownership of four mount roots as root, then the image user `prusa` (UID/GID 10001) runs `/prusa_connect core` from `/`. Its embedded browser app and SQLite backend run in the same process. The wrapper supplies no environment variables.
 
-## Build from a clean checkout
+## Volume and Data Layout
 
-Use Linux, Git, Node 22, npm, make, jq and [Start CLI](https://docs.start9.com/packaging/environment-setup.html). Initialize a workspace outside this repository with start-cli s9pk init-workspace and put the checkout immediately inside it. Keep signing keys private and outside version control.
+The private volume `main` preserves four subdirectories at the corresponding absolute paths.
 
-~~~sh
-npm ci
-npx tsc --noEmit
-start-cli init-key
-# Standard SDK build with Docker or Podman
-make x86
-make arm
-~~~
+| Mount | Contents |
+| --- | --- |
+| `/config/config.d` | Setup, authorization database, resource settings and modules |
+| `/storage` | Local print library |
+| `/data` | Application state |
+| `/files` | Application files |
 
-For a daemon-free build with Python 3 and curl, replace the make commands with the following. The fetcher verifies the OCI index and every downloaded blob by SHA-256. The helper switches only the image source in a separate compiled bundle to CLI 3's local OCI layout because the pinned SDK types lack this variant.
+Temporary upload space in `/tmp` is disposable. Leave enough disk space for large uploads.
 
-~~~sh
-npx ncc build startos/index.ts -o javascript
-python3 fetch-image.py
-bash pack-local.sh
-sha256sum prusa-connect-*.s9pk > SHA256SUMS
-~~~
+## File Models
 
-## Acceptance tests
+There are no SDK file models. Each start mounts the packaged `assets/config.yaml` read-only at `/config/config.yaml`. The setup wizard and application maintain overrides in `/config/config.d`. Use the UI to change settings because Prusa can rewrite those files.
 
-Run bash smoke.sh /absolute/path/to/prusa_connect with the matching Linux binary and free loopback ports 18080–18081. It creates disposable state, registers a random-password administrator and restarts. Expect two ready responses and HTTP 404 on the printer-only path. This does not exercise StartOS.
+## Dependencies
 
-For each architecture, record hardware, OS, firmware, checksums and outcomes.
+No other StartOS service, cloud account, external database or message broker is required for local operation.
 
-1. Inspect the manifest, file tree and signer. Sideload on a clean test machine. Verify setup code, HTTPS login, anonymous denial and readiness. Check logs for mount errors. Stop the core on a disposable test system and verify failed health or automatic recovery.
-2. Pair a spare printer with WAN denied and multicast blocked. Check firewall counters, registration approval, telemetry, file transfer and a supervised small test print. Confirm the UI is inaccessible from the printer VLAN. Reboot both ends and verify reconnection.
-3. Upload a known file, record its hash and settings, stop and back up. Restore to a clean isolated system. Check login, file hash, settings and registration before reconnecting hardware. Test disk pressure and failed uploads without risking production jobs.
-4. Before each upgrade restore the previous release to a test server. Install over it and repeat the checks. Exercise recovery from the matching old backup. Never downgrade a migrated database in place.
+## Network Access and Interfaces
 
-## Maintenance and submission
+The two interfaces use separate TCP listeners. StartOS assigns the external ports. Check the current bindings after a restore.
 
-Review upstream advisories, license, release notes, image architectures, user, paths and flags. Verify the release signature per upstream's cosign instructions. Update both digest pins, config and version together. Diff the release YAML and reapply the two local settings. Keep previous VersionInfo entries in the graph and implement explicit migrations for layout changes. Increment the package revision for wrapper changes. The first two revisions share a layout and their migrations are empty and downgrade is blocked. Run both builds and the acceptance matrix. Record hashes and publish only tested combinations.
+| Interface | Host | Internal port | Purpose |
+| --- | --- | --- | --- |
+| Web UI (`ui`) | `ui-multi` | 8080 | Browser and API over HTTP behind StartOS HTTPS |
+| Printer connection (`printer`) | `printers` | 8081 | Plaintext xBuddy registration and device traffic, preferred external port 8081 |
 
-Confirm the GitHub owner and enable private reporting before launch. Complete localization, CI and license review. Follow the [Community submission guide](https://docs.start9.com/packaging/publishing.html). Email submissions@start9.com the public repository link after clearance. Review changes on the Start9-Community fork, then use that fork for future PRs. Include required AI harness, model and effort metadata for assisted PRs. Merge builds go to community-beta. Retest those signed artifacts before requesting promotion by issue or email.
+The printer initiates the connection. Limit the listener to trusted printer addresses and allow replies. Use a stable address across routed networks. Discovery is off. Optional integrations may use external services.
+
+## Installation and First-Run Flow
+
+For sideloading, verify the architecture and SHA-256 before installing the matching package. The core reports readiness before initial account setup. Follow [first run](instructions.md#first-run) to claim the instance and enable approval. Subsequent starts use the saved account and printer registrations.
+
+## Actions
+
+There are no StartOS package actions. Manage printers in the application.
+
+## Tasks
+
+There are no StartOS package tasks. Initial setup is handled by Prusa’s wizard.
+
+## Health Checks
+
+The `primary` check runs Prusa’s core healthcheck with a five-second timeout. A timeout or nonzero exit can indicate a startup, storage or configuration problem. Check the service logs and free space. A healthy core can have disconnected printers. For those, inspect LAN bindings, routing and registration status.
+
+## Backups and Restore
+
+StartOS backs up all of `main`, including credentials. Stop the service after jobs finish for a consistent offline copy. After recovery verify login, files and printer identity. A local backup shares the server’s failure risk. Keep an independent copy.
+
+## Limitations and Differences
+
+Upstream self-updates and discovery are disabled. Use StartOS updates. Changing internal ports or enabling TLS inside the app can break the bindings. Printer traffic is unencrypted. Avoid WAN exposure. ARM64 and physical printers still need testing. See [test evidence](TESTING.md) and [security reporting](SECURITY.md).
+
+## Quick Reference for AI Consumers
+
+These identifiers match the package runtime.
+
+```yaml
+package_id: prusa-connect
+image: ghcr.io/prusa3d/prusa-connect
+architectures: [x86_64, aarch64]
+subcontainers: [connect]
+volumes:
+  main: [/config/config.d, /storage, /data, /files]
+file_models: []
+startos_managed_env_vars: []
+dependencies: []
+interfaces:
+  ui: { type: ui, port: 8080 }
+  printer: { type: api, port: 8081 }
+actions: []
+tasks: []
+health_checks: [primary]
+```

@@ -4,8 +4,8 @@ Community beta built on Prusa Connect by Prusa Research a.s. Read the bundled OC
 
 ## First run
 
-1. Start the service. Open its logs privately and copy the temporary setup code. Restart for a fresh code if needed.
-2. Open Web UI via StartOS HTTPS. Require sign-in, create an administrator and choose manual printer approval. Keep /storage as the upload directory. Leave internal HTTP on 8080 and printer TLS off. StartOS handles browser HTTPS. Leave network discovery off.
+1. In StartOS open **Services → Prusa Connect Local** and start the service. Open **Logs** on its service page. Look in the newest startup messages for `setup_code=`. Copy only the characters after the equals sign, including the hyphens. Keep the code private and never share the log or a screenshot. If setup is unfinished and the code is missing or expired, restart the service and use the newest code. Restarting interrupts connections, so wait for active jobs to finish.
+2. Return to the service page and open **Web UI** via StartOS HTTPS. Paste the code into the first-run prompt. For a new installation, require sign-in, create an administrator and choose manual printer approval. If setup is already complete, sign in with your existing administrator password. Keep /storage as the upload directory. Leave internal HTTP on 8080 and printer TLS off. StartOS handles browser HTTPS. Leave network discovery off.
 3. Finish setup and restart the service. Check the logs for xBuddy admission set to ask. Readiness checks the core, not printer reachability.
 
 ## Isolated printer network
@@ -25,4 +25,8 @@ On compatible firmware choose Settings → Network → Prusa Connect → Load Se
 
 ## Backups and updates
 
-Finish jobs and uploads, stop the service and take a StartOS backup. Protect backups like credentials. Update through StartOS only. Verify login, stored files and pairing after restart. To roll back, restore the previous package and its matching backup together on an isolated host. Never run two restored copies against the same printers.
+Finish jobs and uploads, stop the service and take a StartOS backup. Protect backups like credentials. Update through StartOS only. Verify login, stored files and pairing after restart. After restoring, check the new web port and re-enable the printer binding on the private LAN if required. To roll back, restore the previous package and its matching backup together on an isolated host. Never run two restored copies against the same printers.
+
+## Documentation
+
+See the [upstream project](https://github.com/prusa3d/prusa-connect), [printer configuration](https://github.com/prusa3d/prusa-connect/blob/v0.1.0-beta.4/docs/src/content/docs/printer-configuration.md) and [license terms](https://github.com/prusa3d/prusa-connect/blob/v0.1.0-beta.4/LICENSE). Report wrapper problems in the [package repository](https://github.com/PizzAndy/prusa-connect-startos/issues). Remove private details first.
