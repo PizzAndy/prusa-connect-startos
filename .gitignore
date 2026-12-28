@@ -1,0 +1,15 @@
+.upstream/
+.example/
+.vault/
+.tools/
+node_modules/
+javascript/
+javascript-oci/
+oci/
+*.s9pk
+prusa-connect-source.zip
+__pycache__/
+*.pem
+*.qcow2
+*.iso
+.env
