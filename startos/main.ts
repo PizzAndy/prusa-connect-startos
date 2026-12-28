@@ -1,3 +1,4 @@
+import { i18n } from './i18n'
 import { sdk } from './sdk'
 export const main = sdk.setupMain(async ({ effects }) => {
   let mounts = sdk.Mounts.of().mountAssets({
@@ -7,7 +8,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   })
   for (const dir of ['config/config.d', 'storage', 'data', 'files']) {
     mounts = mounts.mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: dir,
       mountpoint: '/' + dir,
       readonly: false,
@@ -44,17 +45,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ],
     },
     ready: {
-      display: 'Prusa Connect readiness',
+      display: i18n('Prusa Connect readiness'),
       fn: async () => {
         try {
           await server.execFail(['/prusa_connect', 'core', 'healthcheck'], {
             timeout: 5000,
           })
-          return { result: 'success', message: 'Ready' }
+          return { result: 'success', message: i18n('Ready') }
         } catch {
           return {
             result: 'failure',
-            message: 'Core readiness probe failed. Check the service logs.',
+            message: i18n(
+              'Core readiness probe failed. Check the service logs.',
+            ),
           }
         }
       },
